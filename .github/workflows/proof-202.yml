@@ -31,8 +31,7 @@ jobs:
           done
           rc=0
           for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
-          p=$(grep -hc '^--- PASS: TestOneMachineFilesPinned ' "$RUNNER_TEMP"/issue202-*.log | awk '{s+=$1} END{print s+0}')
-          f=$(grep -hc '^--- FAIL: TestOneMachineFilesPinned ' "$RUNNER_TEMP"/issue202-*.log | awk '{s+=$1} END{print s+0}')
+          read -r p f < <(awk '/^--- PASS: TestOneMachineFilesPinned /{p++} /^--- FAIL: TestOneMachineFilesPinned /{f++} END{print p+0, f+0}' "$RUNNER_TEMP"/issue202-*.log)
           echo "Issue #202: $p passed, $f failed, 60 planned" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ "$rc" != 0 || "$p" != 60 ]]; then
             for log in "$RUNNER_TEMP"/issue202-*.log; do
