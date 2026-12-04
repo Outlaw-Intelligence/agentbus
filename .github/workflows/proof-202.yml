@@ -1,0 +1,45 @@
+name: Issue 202 Ubuntu stress proof
+on:
+  push:
+    branches: [proof/202-203-hosted]
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: dc89b204e1c9669020e70768c04b176efee47a96
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+      - name: Race-enabled targeted stress (4 workers, 15 repeats each)
+        shell: bash
+        run: |
+          set -eu
+          uname -sm
+          git rev-parse HEAD
+          go test -race -tags integration -c -o "$RUNNER_TEMP/issue202.test" ./cmd/agentbus
+          cd cmd/agentbus
+          pids=()
+          for i in {1..4}; do
+            GOMAXPROCS=4 "$RUNNER_TEMP/issue202.test" -test.v -test.count=15 -test.timeout=12m -test.run='^TestOneMachineFilesPinned$' >"$RUNNER_TEMP/issue202-$i.log" 2>&1 &
+            pids+=("$!")
+          done
+          rc=0
+          for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+          p=$(grep -hc '^--- PASS: TestOneMachineFilesPinned ' "$RUNNER_TEMP"/issue202-*.log | awk '{s+=$1} END{print s+0}')
+          f=$(grep -hc '^--- FAIL: TestOneMachineFilesPinned ' "$RUNNER_TEMP"/issue202-*.log | awk '{s+=$1} END{print s+0}')
+          echo "Issue #202: $p passed, $f failed, 60 planned" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$rc" != 0 || "$p" != 60 ]]; then
+            for log in "$RUNNER_TEMP"/issue202-*.log; do
+              if grep -qE '^--- FAIL|^panic:|^FAIL' "$log"; then tail -80 "$log"; fi
+            done
+            exit 1
+          fi
+      - name: Full race-enabled integration gate
+        if: ${{ !cancelled() }}
+        run: make gate
