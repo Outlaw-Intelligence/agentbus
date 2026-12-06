@@ -43,7 +43,9 @@ curl -fsSL https://raw.githubusercontent.com/staysup/agentbus/main/install.sh | 
 **Homebrew** (macOS or Linux): `brew install staysup/tap/agentbus`
 
 **From source** (Go 1.27.1 or later): `go install github.com/staysup/agentbus/cmd/agentbus@latest`.
-After `go install`, add `GOBIN` to your `PATH` if it is set. Otherwise, add the `bin` directory under the first entry in `GOPATH` (`$GOPATH/bin` if it has one entry, or `~/go/bin` by default).
+After `go install`, run `go env GOBIN`. If it prints a directory, add that directory to your `PATH`.
+If it is empty, run `go env GOPATH` and add the `bin` subdirectory of the first listed path to your `PATH`
+(typically `~/go/bin`).
 A source build serves the API only, with no cockpit. `agentbus up` then prints the one command
 that adds it.
 
